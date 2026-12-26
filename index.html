@@ -293,11 +293,13 @@
     }
     #receiptSheetPreviewBox.mode-canon-a6 {
       width: 148mm;
+      min-width: 148mm;
       height: 105mm;
       padding: 0;
       border: 1px solid #94a3b8;
       justify-content: flex-start;
       align-items: stretch;
+      flex-shrink: 0;
     }
     #receiptSheetPreviewBox.mode-canon-a6 #canonLeftHalfWrap {
       width: 74mm;
@@ -331,11 +333,32 @@
       border-left: 1px dashed #334155;
       align-items: center;
       justify-content: center;
-      color: #94a3b8;
-      font-size: 7.2pt;
-      font-weight: 700;
-      text-align: center;
+      color: #000000;
+      font-size: 6.5pt;
+      text-align: left;
       flex-shrink: 0;
+    }
+    #receiptSheetPreviewBox.mode-canon-a6 #canonBlankHalf.is-empty-half {
+      border-left: none !important;
+    }
+    #receiptSheetPreviewBox.mode-canon-a6 #canonBlankHalf .a6-slot-card {
+      width: 64mm;
+      height: 95mm;
+      margin: 0 auto;
+      font-family: 'Inter', 'Plus Jakarta Sans', system-ui, sans-serif;
+      border: 1px solid #cbd5e1;
+      border-top: 2.5px solid #00a8ff;
+      border-bottom: 2.5px solid #00cc66;
+      padding: 1.8mm 2.2mm;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 6.5pt;
+      line-height: 1.15;
+      background: #ffffff;
+      color: #000000;
+      overflow: hidden;
     }
     #receiptSheetPreviewBox.mode-normal-a6 #canonLeftHalfWrap {
       width: 100%;
@@ -533,7 +556,7 @@
       }
       .a6-print-sheet {
         width: 148mm;
-        height: 104.5mm;
+        height: 105mm;
         box-sizing: border-box;
         margin: 0;
         padding: 0;
@@ -550,7 +573,7 @@
       .a6-print-sheet:last-child { page-break-after: auto !important; break-after: auto !important; }
       .a6-half-slot {
         width: 74mm;
-        height: 104.5mm;
+        height: 105mm;
         box-sizing: border-box;
         padding: 5mm;
         display: flex;
@@ -561,7 +584,8 @@
         overflow: hidden;
         flex-shrink: 0;
       }
-      .a6-half-slot:first-child { border-right: 1px solid #000000; }
+      .a6-print-sheet.has-two .a6-half-slot:first-child { border-right: 1px dashed #334155 !important; }
+      .a6-print-sheet.has-one .a6-half-slot:first-child { border-right: none !important; }
       .a6-slot-card {
         width: 64mm;
         height: 94.5mm;
@@ -1222,7 +1246,17 @@
               <option value="ALL">💳 All Banks / Sources</option>
             </select>
             <input id="search" type="text" placeholder="SEARCH NAME / NUMBER..." class="inp caps px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold w-full sm:w-52 border-2 border-sky-500/40 focus:border-sky-400" />
+            <button type="button" onclick="toggleSelectedTotalsPanel()" class="px-3 py-2 rounded-xl text-xs font-extrabold border-2 border-emerald-500/50 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25">Selected Totals (<span id="selTotalsCountBtn">0</span>)</button>
             <button id="csvBtn" type="button" class="card px-3 py-2 rounded-xl text-xs font-semibold cursor-pointer whitespace-nowrap">Export CSV</button>
+          </div>
+        </div>
+        <div id="selectedTotalsPanel" class="hidden mx-3 mb-3 rounded-xl border-2 border-emerald-500/40 bg-emerald-950/30 p-3 text-xs">
+          <div class="flex items-center justify-between gap-2 mb-2"><b class="text-emerald-300">SELECTED BILL CALCULATION</b><button type="button" onclick="clearA6Selection()" class="px-2 py-1 rounded-lg bg-red-500/15 text-red-300 border border-red-500/30 font-bold">Clear selection</button></div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div><span class="block text-slate-400">Bills selected</span><b id="selTotalsCount" class="text-white">0</b></div>
+            <div><span class="block text-slate-400">Bill Amount</span><b id="selTotalsBill" class="text-white">₹0.00</b></div>
+            <div><span class="block text-slate-400">Profit / Charge</span><b id="selTotalsProfit" class="text-emerald-300">₹0.00</b></div>
+            <div><span class="block text-slate-400">Grand Total</span><b id="selTotalsGrand" class="text-amber-300">₹0.00</b></div>
           </div>
         </div>
         <div class="overflow-x-auto flex-1">
@@ -1722,7 +1756,7 @@
         <button type="button" id="nextReceiptPageBtn" onclick="flipReceiptPage(1)" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/35 text-sky-300 border border-sky-400/40 text-xs font-extrabold cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed transition-all">Next ▶</button>
       </div>
 
-      <div class="bg-slate-200 p-3 rounded-xl overflow-x-auto flex justify-center">
+      <div class="bg-slate-200 p-2 sm:p-3 rounded-xl overflow-x-auto flex justify-start sm:justify-center">
         <div id="receiptSheetPreviewBox" class="mode-normal-a6 shadow-xl">
           <div id="canonLeftHalfWrap">
             <div id="printArea" class="rcpt-card-clean">
@@ -1770,7 +1804,7 @@
 
       <!-- Matching Sleek Icon Action Bar Below Receipt Preview -->
       <div class="grid grid-cols-4 items-center justify-items-center gap-2 pt-2 border-t border-slate-700/80 w-full">
-        <button id="printBtn" type="button" onclick="window.print()" title="Print Receipt" class="icon-btn-clean action-logo-btn select-none flex flex-col items-center gap-1">
+        <button id="printBtn" type="button" onclick="printCurrentReceiptOrSelectedBills()" title="Print Receipt / Selected Bills" class="icon-btn-clean action-logo-btn select-none flex flex-col items-center gap-1">
           <svg width="56" height="56" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
             <defs>
               <linearGradient id="modalPrintGrad" x1="8" y1="8" x2="56" y2="56" gradientUnits="userSpaceOnUse">
@@ -1997,30 +2031,66 @@
       } catch (e) {}
     }
 
+    function syncCanonPreviewRightHalf() {
+      const blankHalf = $('canonBlankHalf');
+      if (!blankHalf) return;
+      if (!document.body.classList.contains('canon-print-mode')) {
+        blankHalf.innerHTML = '';
+        blankHalf.classList.add('is-empty-half');
+        return;
+      }
+      const pairStart = Math.floor(previewReceiptIdx / 2) * 2;
+      const secondBill = (Array.isArray(previewReceiptList) && previewReceiptList[pairStart + 1])
+        ? previewReceiptList[pairStart + 1]
+        : null;
+      if (secondBill) {
+        blankHalf.innerHTML = buildSingleA6SlotCardHTML(secondBill);
+        blankHalf.classList.remove('is-empty-half');
+      } else {
+        blankHalf.innerHTML = '';
+        blankHalf.classList.add('is-empty-half');
+      }
+    }
+
     function updateReceiptPageNavUI() {
-      const total = previewReceiptList.length || 1;
-      const cur = previewReceiptIdx + 1;
+      const isCanon = document.body.classList.contains('canon-print-mode');
+      const totalItems = previewReceiptList.length || 1;
       const ind = $('receiptPageIndicator');
       const prevBtn = $('prevReceiptPageBtn');
       const nextBtn = $('nextReceiptPageBtn');
-      if (ind) ind.textContent = `Page ${cur} of ${total}`;
-      if (prevBtn) prevBtn.disabled = previewReceiptIdx <= 0;
-      if (nextBtn) nextBtn.disabled = previewReceiptIdx >= total - 1;
+
+      if (isCanon) {
+        const totalSheets = Math.ceil(totalItems / 2);
+        const curSheet = Math.floor(previewReceiptIdx / 2) + 1;
+        if (ind) ind.textContent = `Sheet ${curSheet} of ${totalSheets} (${totalItems} Bill${totalItems > 1 ? 's' : ''})`;
+        if (prevBtn) prevBtn.disabled = curSheet <= 1;
+        if (nextBtn) nextBtn.disabled = curSheet >= totalSheets;
+      } else {
+        const cur = previewReceiptIdx + 1;
+        if (ind) ind.textContent = `Page ${cur} of ${totalItems}`;
+        if (prevBtn) prevBtn.disabled = previewReceiptIdx <= 0;
+        if (nextBtn) nextBtn.disabled = previewReceiptIdx >= totalItems - 1;
+      }
     }
 
     function flipReceiptPage(delta) {
       if (!previewReceiptList.length) return;
-      const nextIdx = previewReceiptIdx + delta;
+      const isCanon = document.body.classList.contains('canon-print-mode');
+      const step = isCanon ? delta * 2 : delta;
+      let nextIdx = isCanon
+        ? (Math.floor(previewReceiptIdx / 2) * 2) + step
+        : previewReceiptIdx + delta;
       if (nextIdx < 0 || nextIdx >= previewReceiptList.length) return;
       previewReceiptIdx = nextIdx;
       playPageFlipSound();
       populateReceiptDOM(previewReceiptList[previewReceiptIdx]);
+      syncCanonPreviewRightHalf();
       updateReceiptPageNavUI();
-      const area = $('printArea');
-      if (area) {
-        area.classList.remove('page-flip-anim');
-        void area.offsetWidth;
-        area.classList.add('page-flip-anim');
+      const box = $('receiptSheetPreviewBox');
+      if (box) {
+        box.classList.remove('page-flip-anim');
+        void box.offsetWidth;
+        box.classList.add('page-flip-anim');
       }
     }
 
@@ -3032,7 +3102,7 @@
       }
     }
 
-    /* Send Unlimited Bills Individually to WhatsApp (1-by-1 separate HD PNG + individual WhatsApp message) */
+    /* Send Unlimited Bills Individually to WhatsApp (1-by-1 HD PNG file share + paired text message) */
     async function shareMultipleBillsOneClick(billItems) {
       if (!billItems || !billItems.length) {
         return toast('Tick at least 1 bill checkbox first!', 'warn');
@@ -3043,7 +3113,10 @@
         return;
       }
 
-      toast(`Preparing & sending ${billItems.length} separate receipts via WhatsApp...`);
+      toast(`Preparing ${billItems.length} HD PNG receipts for WhatsApp...`);
+      const pngFiles = [];
+      const textLines = [];
+
       for (let i = 0; i < billItems.length; i++) {
         const b = billItems[i];
         populateReceiptDOM(b);
@@ -3052,36 +3125,55 @@
         const blob = await new Promise(res => canvas.toBlob(res, 'image/png', 1.0));
         if (!blob) continue;
 
-        const plainText = `*DiGi HuB - Utility Payment Receipt (PAID)*\nBill No: ${b.billNo || '-'}\nDate: ${b.date || '-'}\nCustomer: ${String(b.customerName || '').toUpperCase()}\nService: ${String(b.serviceType || '').toUpperCase()}\nConsumer No: ${String(b.consumerNumber || '').toUpperCase()}\nBill Amount: ₹${(+b.billAmount).toFixed(2)}\nService Charge: ₹${(+b.serviceCharge).toFixed(2)}\n*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*\nThank you for choosing DiGi HuB!`;
+        const txt = `*DiGi HuB - Utility Payment Receipt (PAID)*\nBill No: ${b.billNo || '-'}\nDate: ${b.date || '-'}\nCustomer: ${String(b.customerName || '').toUpperCase()}\nService: ${String(b.serviceType || '').toUpperCase()}\nConsumer No: ${String(b.consumerNumber || '').toUpperCase()}\nBill Amount: ₹${(+b.billAmount).toFixed(2)}\nService Charge: ₹${(+b.serviceCharge).toFixed(2)}\n*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*\nThank you for choosing DiGi HuB!`;
+        textLines.push(txt);
+        pngFiles.push(new File([blob], fileName, { type: 'image/png' }));
+      }
 
-        if (navigator.clipboard && window.ClipboardItem) {
-          try {
-            await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-          } catch (e) {}
+      const firstBill = billItems[0];
+      const waPhone = formatIndianWhatsAppPhone(firstBill.phoneNumber || ($('pNum') ? $('pNum').value : ''));
+      const combinedText = textLines.join('\n\n------------------------\n\n');
+
+      // 1. On Mobile (Android/iOS): Web Share API sends ALL HD PNG images + text directly to WhatsApp / WhatsApp Business picker
+      if (pngFiles.length > 0 && navigator.canShare && navigator.canShare({ files: pngFiles })) {
+        try {
+          await navigator.share({
+            files: pngFiles,
+            title: `DiGi HuB (${pngFiles.length} Receipts)`,
+            text: combinedText
+          });
+          toast(`Shared ${pngFiles.length} HD PNG receipt(s) to WhatsApp!`);
+          return;
+        } catch (shareErr) {
+          if (shareErr && shareErr.name === 'AbortError') return;
         }
+      }
 
-        const objUrl = URL.createObjectURL(blob);
+      // 2. Fallback for PC Desktop: Copy latest PNG to clipboard + download all PNGs + open WhatsApp with +91 number & text
+      for (let i = 0; i < pngFiles.length; i++) {
+        const f = pngFiles[i];
+        const objUrl = URL.createObjectURL(f);
         const dl = document.createElement('a');
-        dl.download = fileName;
+        dl.download = f.name;
         dl.href = objUrl;
         dl.click();
         setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
-
-        const waPhone = formatIndianWhatsAppPhone(b.phoneNumber || ($('pNum') ? $('pNum').value : ''));
-        const waUrl = waPhone
-          ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(plainText)}`
-          : `https://api.whatsapp.com/send?text=${encodeURIComponent(plainText)}`;
-        window.open(waUrl, '_blank');
-
-        if (i < billItems.length - 1) {
-          await new Promise(r => setTimeout(r, 600));
-        }
       }
-      toast(`All ${billItems.length} bills sent individually to WhatsApp!`);
+      if (pngFiles.length > 0 && navigator.clipboard && window.ClipboardItem) {
+        try {
+          await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngFiles[0] })]);
+        } catch (e) {}
+      }
+
+      const waUrl = waPhone
+        ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(combinedText)}`
+        : `https://api.whatsapp.com/send?text=${encodeURIComponent(combinedText)}`;
+      toast(waPhone ? `Opening WhatsApp (+${waPhone}) • ${pngFiles.length} PNGs downloaded (Ctrl+V to paste)!` : `${pngFiles.length} PNGs downloaded!`);
+      window.open(waUrl, '_blank');
     }
 
     function shareSelectedBillsWhatsApp() {
-      const chosen = filteredBills().filter(b => selectedA6BillNos.has(b.billNo));
+      const chosen = getSelectedBills();
       shareMultipleBillsOneClick(chosen);
     }
 
@@ -4403,7 +4495,20 @@
         const plainText = `*DiGi HuB - Utility Payment Receipt (PAID)*\nBill No: ${b.billNo || '-'}\nDate: ${b.date || '-'}\nCustomer: ${String(b.customerName || '').toUpperCase()}\nService: ${String(b.serviceType || '').toUpperCase()}\nConsumer No: ${String(b.consumerNumber || '').toUpperCase()}\nBill Amount: ₹${(+b.billAmount).toFixed(2)}\nService Charge: ₹${(+b.serviceCharge).toFixed(2)}\n*Total Paid: ₹${(+b.totalAmount).toFixed(2)}*\nThank you for choosing DiGi HuB!`;
 
         const waPhone = formatIndianWhatsAppPhone(b.phoneNumber || ($('pNum') ? $('pNum').value : ''));
+        const pngFile = new File([clipBlob], fileName, { type: 'image/png' });
 
+        // 1. Mobile (Android/iOS): Share actual HD PNG IMAGE + text directly via Share Sheet (WhatsApp / WhatsApp Business)
+        if (navigator.canShare && navigator.canShare({ files: [pngFile] })) {
+          try {
+            await navigator.share({ files: [pngFile], title: 'DiGi HuB Receipt', text: plainText });
+            toast('HD PNG Receipt shared to WhatsApp!');
+            return;
+          } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') return;
+          }
+        }
+
+        // 2. Desktop / Fallback: Copy HD PNG to clipboard + download + open WhatsApp with +91 number & text
         if (navigator.clipboard && window.ClipboardItem) {
           try {
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': clipBlob })]);
@@ -4424,17 +4529,6 @@
           toast(`Opening WhatsApp (+${waPhone}) • HD PNG copied (Ctrl+V to paste)!`);
           window.open(waDirectUrl, '_blank');
           return;
-        }
-
-        const pngFile = new File([clipBlob], fileName, { type: 'image/png' });
-        if (navigator.canShare && navigator.canShare({ files: [pngFile] })) {
-          try {
-            await navigator.share({ files: [pngFile], title: 'DiGi HuB Receipt', text: plainText });
-            toast('Receipt PNG shared!');
-            return;
-          } catch (shareErr) {
-            if (shareErr && shareErr.name === 'AbortError') return;
-          }
         }
 
         window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(plainText)}`, '_blank');
@@ -4926,8 +5020,11 @@
       applyDateCategorySummaryFilter();
     }
 
+    // True only when the preview was opened from the Bill Entry multi-selection button.
+    let previewReceiptIsSelection = false;
+
     function openSelectedBillsPreviewModal() {
-      const selected = (bills || []).filter(b => selectedA6BillNos && selectedA6BillNos.has(b.billNo));
+      const selected = getSelectedBills();
       if (!selected.length) {
         toast('ബില്ലിന്റെ ഇടതുവശത്തെ ചെക്ക്‌ബോക്സ് ആദ്യം ടിക്ക് ചെയ്യുക!', 'warn');
         return;
@@ -5108,6 +5205,7 @@
       }
 
       $('emptyMsg').classList.toggle('hidden', list.length > 0);
+      updateA6SelectionCount();
       $('tbody').innerHTML = list.map((b, idx) => {
         const isPending = (b.status || 'Pending') === 'Pending';
         const rowStyle = isPending
@@ -5132,9 +5230,10 @@
           ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-500/30 text-red-300 border border-red-500/40">Pending</span>`
           : `<div class="flex flex-col items-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/30 text-emerald-300 border border-emerald-500/40">Paid</span>${srcTag}</div>`;
 
-        const isA6Checked = selectedA6BillNos.has(b.billNo) ? 'checked' : '';
+        const selectionKey = String(bills.indexOf(b));
+        const isA6Checked = selectedA6BillNos.has(selectionKey) ? 'checked' : '';
         return `<tr class="border-b transition-colors ${rowStyle}" style="border-color:var(--bd)">
-          <td class="py-2.5 px-1.5 text-center"><input type="checkbox" ${isA6Checked} onchange="toggleA6BillSelect('${esc(b.billNo)}')" class="w-4 h-4 accent-sky-400 cursor-pointer" /></td>
+          <td class="py-2.5 px-1.5 text-center"><input type="checkbox" ${isA6Checked} onchange="toggleA6BillSelect('${selectionKey}')" class="w-4 h-4 accent-sky-400 cursor-pointer" /></td>
           <td class="py-2.5 px-2 font-bold uppercase">${esc(String(b.customerName || '').toUpperCase())}<br><span class="font-normal text-[11px] opacity-80">${esc(b.phoneNumber)}</span></td>
           <td class="py-2.5 px-2 font-semibold uppercase">${esc(String(b.serviceType || '').toUpperCase())}</td>
           <td class="py-2.5 px-2 font-mono uppercase">${esc(String(b.consumerNumber || '').toUpperCase())}</td>
@@ -5249,79 +5348,138 @@
       `;
     }
 
-    function updateA6SelectionCount() {
-      const el = $('selA6Count');
-      if (el) el.textContent = selectedA6BillNos.size;
-      const waEl = $('selWaCount');
-      if (waEl) waEl.textContent = selectedA6BillNos.size;
+    function getSelectedBills() {
+      return (bills || []).filter((b, index) => selectedA6BillNos.has(String(index)));
     }
 
-    function toggleA6BillSelect(billNo) {
-      if (selectedA6BillNos.has(billNo)) selectedA6BillNos.delete(billNo);
-      else selectedA6BillNos.add(billNo);
+    function updateA6SelectionCount() {
+      const selected = getSelectedBills();
+      const count = selected.length;
+      const el = $('selA6Count');
+      if (el) el.textContent = count;
+      const waEl = $('selWaCount');
+      if (waEl) waEl.textContent = count;
+      const btnCount = $('selTotalsCountBtn');
+      if (btnCount) btnCount.textContent = count;
+      const countEl = $('selTotalsCount');
+      if (countEl) countEl.textContent = count;
+      const billTotal = selected.reduce((sum, b) => sum + (Number(b.billAmount) || 0), 0);
+      const profitTotal = selected.reduce((sum, b) => sum + (Number(b.serviceCharge) || 0), 0);
+      const grandTotal = selected.reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0);
+      if ($('selTotalsBill')) $('selTotalsBill').textContent = '₹' + billTotal.toFixed(2);
+      if ($('selTotalsProfit')) $('selTotalsProfit').textContent = '₹' + profitTotal.toFixed(2);
+      if ($('selTotalsGrand')) $('selTotalsGrand').textContent = '₹' + grandTotal.toFixed(2);
+      const selectAll = $('selectAllA6Chk');
+      if (selectAll) {
+        const visible = filteredBills();
+        selectAll.checked = visible.length > 0 && visible.every(b => selectedA6BillNos.has(String(bills.indexOf(b))));
+        selectAll.indeterminate = visible.some(b => selectedA6BillNos.has(String(bills.indexOf(b)))) && !selectAll.checked;
+      }
+    }
+
+    function toggleSelectedTotalsPanel() {
+      const panel = $('selectedTotalsPanel');
+      if (panel) panel.classList.toggle('hidden');
+      updateA6SelectionCount();
+    }
+
+    function clearA6Selection() {
+      selectedA6BillNos.clear();
+      updateA6SelectionCount();
+      render();
+    }
+
+    function toggleA6BillSelect(selectionKey) {
+      const key = String(selectionKey);
+      if (selectedA6BillNos.has(key)) selectedA6BillNos.delete(key);
+      else selectedA6BillNos.add(key);
       updateA6SelectionCount();
     }
 
     function toggleAllA6Selection(checked) {
       const visible = filteredBills();
-      if (checked) visible.forEach(b => selectedA6BillNos.add(b.billNo));
-      else selectedA6BillNos.clear();
+      if (checked) visible.forEach(b => selectedA6BillNos.add(String(bills.indexOf(b))));
+      else visible.forEach(b => selectedA6BillNos.delete(String(bills.indexOf(b))));
       updateA6SelectionCount();
       render();
     }
 
     function buildSingleA6SlotCardHTML(item) {
       const secLogoHtml = (secondLogoUrl && secondLogoUrl.trim())
-        ? `<img src="${esc(secondLogoUrl.trim())}" alt="Partner Logo" style="height:22px;max-width:65px;object-fit:contain;" />`
+        ? `<img src="${esc(secondLogoUrl.trim())}" alt="Partner Logo" class="h-7 max-w-[70px] object-contain" />`
+        : '';
+      const signImgHtml = (signLogoUrl && signLogoUrl.trim())
+        ? `<img src="${esc(signLogoUrl.trim())}" alt="Signature" class="max-w-[75px] object-contain" />`
         : '';
       return `
-        <div class="a6-slot-card">
-          <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1.5px solid #0284c7;padding-bottom:1.2mm;">
-            <div style="display:flex;align-items:center;gap:5px;">
-              <img src="${esc(brandLogoUrl)}" alt="DiGi HuB" style="width:22px;height:22px;border-radius:999px;object-fit:cover;border:1px solid #0ea5e9;" onerror="this.style.display='none'" />
+        <div class="a6-slot-card rcpt-card-clean" style="width:64mm;height:95mm;margin:0 auto;font-family:'Inter','Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',sans-serif;background:#ffffff;color:#000000;box-sizing:border-box;border:1px solid #cbd5e1;border-top:2.5px solid #00a8ff;border-bottom:2.5px solid #00cc66;padding:1.8mm 2.2mm;display:flex;flex-direction:column;justify-content:space-between;font-size:6.5pt;line-height:1.15;overflow:hidden;">
+          <div class="rcpt-brand-header">
+            <div class="flex items-center gap-2">
+              <img src="${esc(brandLogoUrl)}" alt="DiGi HuB" class="rcpt-main-logo rounded-full object-cover border border-sky-500" onerror="this.style.display='none'" />
               <div>
-                <div style="font-weight:900;font-size:9.5pt;line-height:1;"><span style="color:#0284c7">DiGi</span> <span style="color:#059669">HuB</span></div>
-                <div style="font-size:6pt;font-weight:800;color:#0f172a;text-transform:uppercase;">Online Services</div>
+                <div class="font-black leading-none tracking-tight rcpt-brand-title"><span style="color:#0284c7">DiGi</span> <span style="color:#059669">HuB</span></div>
+                <div class="font-bold text-slate-800 uppercase tracking-wider rcpt-brand-sub">Online Services</div>
               </div>
             </div>
-            <div style="display:flex;align-items:center;gap:6px;">
-              ${secLogoHtml}
-              <span style="background:#059669;color:#ffffff !important;font-size:6.5pt;font-weight:900;padding:2px 6px;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;line-height:1;">PAID ✓</span>
+            ${secLogoHtml ? `<div class="flex items-center justify-end">${secLogoHtml}</div>` : ''}
+          </div>
+
+          <div class="rcpt-status-strip">
+            <span class="font-black text-black uppercase tracking-wider rcpt-strip-lbl">PAYMENT RECEIPT</span>
+            <span style="background:#059669;color:#ffffff;" class="font-black px-2 py-0.5 rounded bg-emerald-600 text-white uppercase tracking-wider inline-flex items-center justify-center leading-none rcpt-paid-pill">PAID ✓</span>
+          </div>
+
+          <div class="rcpt-details-grid">
+            <div class="rcpt-row" style="padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Date & Time:</span><b class="rcpt-val">${esc(item.date)}</b></div>
+            <div class="rcpt-row" style="padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Receipt No:</span><b class="rcpt-val" style="color:#0369a1 !important;">${esc(item.billNo || '-')}</b></div>
+            <div class="rcpt-row" style="padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Customer:</span><b class="rcpt-val">${esc(String(item.customerName || '').toUpperCase())}</b></div>
+            <div class="rcpt-row" style="padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Mobile No:</span><b class="rcpt-val">${esc(item.phoneNumber || '-')}</b></div>
+            <div class="rcpt-row" style="padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Service:</span><b class="rcpt-val" style="color:#065f46 !important;">${esc(String(item.serviceType || '').toUpperCase())}</b></div>
+            <div class="rcpt-row" style="padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Consumer ID:</span><b class="rcpt-val font-mono">${esc(String(item.consumerNumber || '').toUpperCase())}</b></div>
+            <div class="border-t-2 border-dashed border-slate-500 my-1"></div>
+            <div class="rcpt-row" style="border-bottom:none;padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Bill Amount:</span><b class="rcpt-val">₹${(+item.billAmount).toFixed(2)}</b></div>
+            <div class="rcpt-row" style="border-bottom:none;padding:1.1px 0;font-size:6.4pt;line-height:1.18;"><span class="rcpt-lbl">Service Charge:</span><b class="rcpt-val">₹${(+item.serviceCharge).toFixed(2)}</b></div>
+            <div class="rcpt-total-banner">
+              <span class="rcpt-total-lbl">TOTAL PAID:</span>
+              <span class="rcpt-total-amt">₹${(+item.totalAmount).toFixed(2)}</span>
             </div>
           </div>
 
-          <div style="display:flex;flex-direction:column;gap:0.8mm;font-size:7.2pt;color:#000000;font-weight:700;">
-            <div style="display:flex;justify-content:space-between;border-bottom:0.5px dotted #94a3b8;padding-bottom:0.5mm;">
-              <span style="color:#0f172a;font-weight:700;">Bill No / Date:</span>
-              <b style="color:#000000;font-weight:800;">${esc(item.billNo || '-')} • ${esc(item.date || '')}</b>
-            </div>
-            <div style="display:flex;justify-content:space-between;border-bottom:0.5px dotted #94a3b8;padding-bottom:0.5mm;">
-              <span style="color:#0f172a;font-weight:700;">Customer Name:</span>
-              <b style="color:#000000;font-weight:900;">${esc(String(item.customerName || '').toUpperCase())}</b>
-            </div>
-            <div style="display:flex;justify-content:space-between;border-bottom:0.5px dotted #94a3b8;padding-bottom:0.5mm;">
-              <span style="color:#0f172a;font-weight:700;">Service / Mobile:</span>
-              <b style="color:#000000;font-weight:800;">${esc(String(item.serviceType || '').toUpperCase())} • ${esc(item.phoneNumber || '-')}</b>
-            </div>
-            <div style="display:flex;justify-content:space-between;border-bottom:0.5px dotted #94a3b8;padding-bottom:0.5mm;">
-              <span style="color:#0f172a;font-weight:700;">Consumer ID:</span>
-              <b style="font-family:monospace;color:#000000;font-weight:900;">${esc(String(item.consumerNumber || '').toUpperCase())}</b>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:center;padding-top:0.5mm;">
-              <span style="color:#000000;font-weight:800;">Bill: ₹${(+item.billAmount).toFixed(2)} | Chg: ₹${(+item.serviceCharge).toFixed(2)}</span>
-              <span style="background:#16a34a;color:#ffffff !important;padding:2px 7px;border-radius:4px;font-weight:900;">TOTAL PAID: ₹${(+item.totalAmount).toFixed(2)}</span>
+          <div class="rcpt-sign-zone">
+            <span class="rcpt-verified-lbl">Verified e-Receipt</span>
+            <div class="rcpt-sign-box">
+              ${signImgHtml}
+              <span class="font-extrabold italic text-black">${esc(brandSignText || 'Auth. Sign - DiGi HuB')}</span>
             </div>
           </div>
 
-          <div style="border-top:0.8px solid #94a3b8;padding-top:0.8mm;display:flex;justify-content:space-between;align-items:flex-end;font-size:6.2pt;color:#000000;font-weight:700;">
-            <span>🙏 Thank You for Choosing DiGi HuB!</span>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;">
-              ${(signLogoUrl && signLogoUrl.trim()) ? `<img src="${esc(signLogoUrl.trim())}" alt="Sign" style="height:18px;max-width:65px;object-fit:contain;margin-bottom:1px;" />` : ''}
-              <span style="font-weight:800;font-style:italic;color:#000000;">${esc(brandSignText || 'Auth. Sign - DiGi HuB')}</span>
+          <div class="rcpt-footer-block">
+            <p class="font-bold text-black leading-tight rcpt-copy-note">Customer Copy • Valid Utility Bill Receipt</p>
+            <div class="rcpt-thanks-box">
+              <p class="font-extrabold text-emerald-950 leading-tight rcpt-thanks-txt">🙏 Thank You for Choosing DiGi HuB!</p>
             </div>
           </div>
         </div>
       `;
+    }
+
+    function printCurrentReceiptOrSelectedBills() {
+      // Canon mode: എപ്പോഴും 74mm x 105mm വീതമുള്ള രണ്ട് സ്ലോട്ടുകളായി (148x105mm) പ്രിന്റ് ചെയ്യും.
+      // ഒന്നിൽ കൂടുതൽ ബില്ലുകൾ ഉണ്ടെങ്കിൽ രണ്ടെണ്ണം രണ്ടെണ്ണമായി ഓരോ പേജിൽ വരും.
+      // ഒരു ബില്ല് മാത്രമാണെങ്കിൽ ഇടതുവശത്തെ 74mm-ൽ മാത്രം വരും.
+      if (document.body.classList.contains('canon-print-mode')) {
+        const listToPrint = (Array.isArray(previewReceiptList) && previewReceiptList.length > 0)
+          ? previewReceiptList
+          : (activeBill ? [activeBill] : []);
+        if (!listToPrint.length) {
+          toast('പ്രിന്റ് ചെയ്യാൻ ബില്ലുകളൊന്നും ഇല്ല!', 'warn');
+          return;
+        }
+        printBillsListOnA6(listToPrint);
+        return;
+      }
+      // Normal A6 mode: ഒരു ബില്ല് ഫുൾ പേജിൽ (105x148mm) പ്രിന്റ് ആകും.
+      window.print();
     }
 
     function printBillsListOnA6(billItems) {
@@ -5330,6 +5488,13 @@
         return;
       }
       const container = $('a6MultiPrintArea');
+      let batchPrintStyle = document.getElementById('a6BatchPrintPageStyle');
+      if (!batchPrintStyle) {
+        batchPrintStyle = document.createElement('style');
+        batchPrintStyle.id = 'a6BatchPrintPageStyle';
+        document.head.appendChild(batchPrintStyle);
+      }
+      batchPrintStyle.textContent = '@media print { @page { size: 148mm 105mm; margin: 0 !important; } }';
       let html = '';
       for (let i = 0; i < billItems.length; i += 2) {
         const first = billItems[i];
@@ -5356,9 +5521,9 @@
     }
 
     function printSelectedBillsA6() {
-      const chosen = filteredBills().filter(b => selectedA6BillNos.has(b.billNo));
+      const chosen = getSelectedBills();
       if (!chosen.length) {
-        toast('Tick the checkboxes of 1 or 2 bills to print on A6!', 'warn');
+        toast('Tick one or more bill checkboxes to print on Canon A6!', 'warn');
         return;
       }
       printBillsListOnA6(chosen);
@@ -5368,15 +5533,22 @@
       document.body.classList.remove('a6-batch-printing');
       const container = $('a6MultiPrintArea');
       if (container) container.innerHTML = '';
+      const pageStyle = $('a6BatchPrintPageStyle');
+      if (pageStyle) pageStyle.remove();
     });
 
     function openReceiptModal(item, contextList = null) {
+      previewReceiptIsSelection = Array.isArray(contextList) && contextList.length > 0;
       const list = Array.isArray(contextList) && contextList.length ? contextList : filteredBills();
       previewReceiptList = list.length ? list : [item];
       const foundIdx = previewReceiptList.findIndex(b => b.billNo === item.billNo);
       previewReceiptIdx = foundIdx >= 0 ? foundIdx : 0;
 
+      if (document.body.classList.contains('canon-print-mode')) {
+        previewReceiptIdx = Math.floor(previewReceiptIdx / 2) * 2;
+      }
       populateReceiptDOM(previewReceiptList[previewReceiptIdx] || item);
+      syncCanonPreviewRightHalf();
       updateReceiptPageNavUI();
       $('modal').classList.remove('hidden');
       $('modal').classList.add('flex');
@@ -5420,7 +5592,7 @@
       const titleEl = $('receiptModalSizeTitle');
 
       if (mode === 'CANON') {
-        styleEl.textContent = '@media print { @page { margin: 0 !important; } }';
+        styleEl.textContent = '@media print { @page { size: 148mm 105mm; margin: 0 !important; } }';
         document.body.classList.add('canon-print-mode');
         if (sheetBox) {
           sheetBox.classList.remove('mode-normal-a6');
@@ -5429,9 +5601,9 @@
         if (modalCard) { modalCard.classList.remove('max-w-md'); modalCard.classList.add('max-w-2xl'); }
         if (btnCanon) btnCanon.className = 'px-2.5 py-1 rounded-lg bg-purple-500 text-white text-[11px] font-black cursor-pointer';
         if (btnNorm) btnNorm.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-600 text-[11px] font-extrabold cursor-pointer';
-        if (titleEl) titleEl.textContent = '🖨️ Canon Print • 148×105mm (5mm Margin • 74mm Cut)';
+        if (titleEl) titleEl.textContent = '🖨️ Canon Print • 148×105mm (2 × 74mm Cut)';
       } else {
-        styleEl.textContent = '@media print { @page { margin: 0 !important; } }';
+        styleEl.textContent = '@media print { @page { size: 105mm 148mm; margin: 0 !important; } }';
         document.body.classList.remove('canon-print-mode');
         if (sheetBox) {
           sheetBox.classList.remove('mode-canon-a6');
@@ -5440,8 +5612,10 @@
         if (modalCard) { modalCard.classList.remove('max-w-2xl'); modalCard.classList.add('max-w-md'); }
         if (btnNorm) btnNorm.className = 'px-2.5 py-1 rounded-lg bg-sky-500 text-slate-950 text-[11px] font-black cursor-pointer';
         if (btnCanon) btnCanon.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-600 text-[11px] font-extrabold cursor-pointer';
-        if (titleEl) titleEl.textContent = '🧾 Paid Receipt • Full A6 Print (5mm Safe Margin)';
+        if (titleEl) titleEl.textContent = '🧾 Paid Receipt • Full A6 Print (105×148mm)';
       }
+      if (typeof syncCanonPreviewRightHalf === 'function') syncCanonPreviewRightHalf();
+      if (typeof updateReceiptPageNavUI === 'function') updateReceiptPageNavUI();
     }
 
     function changePaperSize(val) {
