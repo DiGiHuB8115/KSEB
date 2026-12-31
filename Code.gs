@@ -1,5 +1,5 @@
 /**
- * DiGi HuB — Complete Google Apps Script Backend (v13.3 - Two-Way Config Sync Edition)
+ * DiGi HuB — Complete Google Apps Script Backend (v12.2 - IST Column B Edition)
  * Supports:
  *  - doGet: Fetch all bills (with optional phone filter)
  *  - doPost: Add Bill, Update Bill, Mark Paid, Delete Bill, Sync Services,
@@ -79,37 +79,7 @@ function doGet(e) {
       });
     }
 
-    let latestServices = null;
-    let latestPaymentSources = null;
-    let latestDefaultSelection = null;
-
-    const cfgSheet = ss.getSheetByName(CONFIG_SHEET_NAME);
-    if (cfgSheet) {
-      const cfgData = cfgSheet.getDataRange().getValues();
-      for (let i = 1; i < cfgData.length; i++) {
-        const key = String(cfgData[i][0] || '').trim();
-        const valRaw = cfgData[i][1];
-        if (!key || !valRaw) continue;
-        try {
-          const parsed = JSON.parse(String(valRaw));
-          if (key === 'syncServices' && Array.isArray(parsed.services) && parsed.services.length) {
-            latestServices = parsed.services;
-          } else if (key === 'syncPaymentSources' && parsed.paymentSources && typeof parsed.paymentSources === 'object') {
-            latestPaymentSources = parsed.paymentSources;
-            if (parsed.defaultSelection) latestDefaultSelection = parsed.defaultSelection;
-          }
-        } catch (parseErr) {}
-      }
-    }
-
-    return jsonResponse_({
-      status: 'success',
-      bills: bills,
-      records: bills,
-      services: latestServices,
-      paymentSources: latestPaymentSources,
-      defaultSelection: latestDefaultSelection
-    });
+    return jsonResponse_({ status: 'success', bills: bills, records: bills });
   } catch (err) {
     return jsonResponse_({ status: 'error', message: err.toString() });
   }
@@ -135,20 +105,7 @@ function doPost(e) {
 
     if (action === 'syncServices' || action === 'syncPaymentSources' || action === 'versionUpdate') {
       const cfgSheet = getOrCreateSheet_(ss, CONFIG_SHEET_NAME, ['Key', 'Value', 'Updated At']);
-      const cfgData = cfgSheet.getDataRange().getValues();
-      let existingRow = -1;
-      for (let i = cfgData.length - 1; i >= 1; i--) {
-        if (String(cfgData[i][0] || '').trim() === action) {
-          existingRow = i + 1;
-          break;
-        }
-      }
-      const rowData = [action, JSON.stringify(payload), formatISTDate_(new Date())];
-      if (existingRow > 1) {
-        cfgSheet.getRange(existingRow, 1, 1, 3).setValues([rowData]);
-      } else {
-        cfgSheet.appendRow(rowData);
-      }
+      cfgSheet.appendRow([action, JSON.stringify(payload), formatISTDate_(new Date())]);
       return jsonResponse_({ status: 'success', action: action });
     }
 
@@ -222,9 +179,25 @@ function doPost(e) {
   }
 }
 
+function getBackupFolder_(folderId) {
+  if (folderId) {
+    try {
+      return DriveApp.getFolderById(folderId);
+    } catch (e) {}
+  }
+  const byName = DriveApp.getFoldersByName('Backup');
+  if (byName.hasNext()) {
+    return byName.next();
+  }
+  const byNameLower = DriveApp.getFoldersByName('backup');
+  if (byNameLower.hasNext()) {
+    return byNameLower.next();
+  }
+  return DriveApp.createFolder('Backup');
+}
+
 function handleDriveBackup_(payload) {
-  const folderId = payload.folderId || DEFAULT_DRIVE_FOLDER_ID;
-  const folder = DriveApp.getFolderById(folderId);
+  const folder = getBackupFolder_(payload.folderId || DEFAULT_DRIVE_FOLDER_ID);
   const mainName = payload.mainFileName || 'DiGi_HuB_Main_Backup.json';
   const dailyName = payload.dailyFileName || ('DiGi_HuB_Backup_' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd') + '.json');
   const retentionDays = Number(payload.retentionDays || 30);
@@ -252,5 +225,38 @@ function handleDriveBackup_(payload) {
     }
   }
 
-  return jsonResponse_({ status: 'success', backedUp: true, mainName: mainName, dailyName: dailyName });
+  return jsonResponse_({
+    status: 'success',
+    backedUp: true,
+    folderName: folder.getName(),
+    mainName: mainName,
+    dailyName: dailyName
+  });
+}
+
+/**
+ * Optional Server-Side Daily Auto Backup (for Apps Script Time-Driven Trigger)
+ * Backs up Bills + Config directly from Google Sheet to Google Drive "Backup" folder.
+ */
+function dailyAutoBackup() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const billsSheet = ss.getSheetByName(SHEET_NAME);
+  const cfgSheet = ss.getSheetByName(CONFIG_SHEET_NAME);
+
+  const billsRows = billsSheet ? billsSheet.getDataRange().getValues() : [];
+  const cfgRows = cfgSheet ? cfgSheet.getDataRange().getValues() : [];
+
+  const backupObj = {
+    backedUpAtIST: formatISTDate_(new Date()),
+    source: 'AppsScript_Daily_Trigger',
+    billsCount: Math.max(0, billsRows.length - 1),
+    billsRows: billsRows,
+    configRows: cfgRows
+  };
+
+  return handleDriveBackup_({
+    folderId: DEFAULT_DRIVE_FOLDER_ID,
+    retentionDays: 30,
+    data: JSON.stringify(backupObj, null, 2)
+  });
 }

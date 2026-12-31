@@ -1527,6 +1527,10 @@
         <span id="syncBtnLabel">Sync Sheet</span>
       </button>
 
+      <button id="backupDriveBtn" type="button" onclick="triggerDriveBackup(false)" title="Backup all Bills, Services & Payment Sources to Google Drive Backup Folder" class="px-6 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold cursor-pointer flex items-center gap-2.5 bg-amber-600 hover:bg-amber-500 text-white border border-amber-300/60 shadow-xl hover:scale-[1.02] transition-transform">
+        <span>☁️ Backup Now</span>
+      </button>
+
       <button type="button" onclick="openSetupModal()" class="grad px-6 py-3.5 rounded-2xl text-sm sm:text-base font-extrabold cursor-pointer flex items-center gap-2.5 shadow-xl hover:scale-[1.02] transition-transform">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
           <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
@@ -2365,6 +2369,63 @@
       });
     }
 
+    function askPasswordAndEditPayCategory(e, catIdx) {
+      e.stopPropagation();
+      const cats = Object.keys(paymentSources);
+      const oldCatName = cats[catIdx];
+      if (!oldCatName) return;
+      requestPassword(`Edit Category (${oldCatName})`, async () => {
+        const updatedName = prompt(`Edit payment category name for "${oldCatName}":`, oldCatName);
+        if (!updatedName || !updatedName.trim()) return;
+        const cleanNew = updatedName.trim().toUpperCase();
+        if (cleanNew === oldCatName) return;
+        if (paymentSources[cleanNew]) {
+          return toast(`Category "${cleanNew}" already exists!`, 'warn');
+        }
+        const rebuilt = {};
+        Object.keys(paymentSources).forEach(k => {
+          rebuilt[k === oldCatName ? cleanNew : k] = paymentSources[k];
+        });
+        paymentSources = rebuilt;
+        if (activePayCat === oldCatName) activePayCat = cleanNew;
+        if (defaultPaySelection && defaultPaySelection.category === oldCatName) {
+          defaultPaySelection.category = cleanNew;
+        }
+        renderPaymentSourceModal();
+        toast(`Category renamed to "${cleanNew}" & synced!`);
+        await syncPaymentSourceStructureToSheet('editCategory', cleanNew, oldCatName);
+      });
+    }
+
+    function askPasswordAndDeletePayCategory(e, catIdx) {
+      e.stopPropagation();
+      const cats = Object.keys(paymentSources);
+      const catName = cats[catIdx];
+      if (!catName) return;
+      if (cats.length <= 1) {
+        return toast('At least one payment category must remain!', 'warn');
+      }
+      if (!confirm(`Delete payment category "${catName}" and its sources?`)) return;
+      requestPassword(`Delete Category (${catName})`, async () => {
+        delete paymentSources[catName];
+        const remaining = Object.keys(paymentSources);
+        if (activePayCat === catName) {
+          activePayCat = remaining[0] || '';
+          activePaySourceItem = (paymentSources[activePayCat] || [])[0] || '';
+        }
+        if (defaultPaySelection && defaultPaySelection.category === catName) {
+          const nextCat = remaining[0] || '';
+          defaultPaySelection = {
+            category: nextCat,
+            source: (paymentSources[nextCat] || [])[0] || ''
+          };
+        }
+        renderPaymentSourceModal();
+        toast(`Category "${catName}" deleted!`, 'warn');
+        await syncPaymentSourceStructureToSheet('deleteCategory', catName, '');
+      });
+    }
+
     function renderPaymentSourceModal() {
       const tabsEl = $('payCatTabsContainer');
       const listEl = $('paySrcItemsList');
@@ -2377,11 +2438,13 @@
         const st = PAY_CAT_STYLES[idx % PAY_CAT_STYLES.length];
         const isActive = cat === activePayCat;
         return `
-          <button type="button" onclick="selectPaymentCategoryTab('${esc(cat)}')"
+          <div onclick="selectPaymentCategoryTab('${esc(cat).replace(/&#39;/g, "\\'")}')"
             style="background:${st.bg}; border-color:${st.border}; color:${st.text};"
-            class="px-3.5 py-2 rounded-xl border-2 text-xs font-black uppercase tracking-wide cursor-pointer transition-all ${isActive ? 'ring-2 ring-white scale-105 shadow-lg' : 'opacity-75 hover:opacity-100'}">
-            ${esc(cat)}
-          </button>
+            class="px-2.5 py-1.5 rounded-xl border-2 text-xs font-black uppercase tracking-wide cursor-pointer transition-all inline-flex items-center gap-1.5 ${isActive ? 'ring-2 ring-white scale-105 shadow-lg' : 'opacity-80 hover:opacity-100'}">
+            <span class="px-1">${esc(cat)}</span>
+            <button type="button" onclick="askPasswordAndEditPayCategory(event, ${idx})" title="Edit Category" class="px-1.5 py-0.5 rounded-md bg-black/30 hover:bg-amber-500/40 text-amber-200 text-[10px] leading-none cursor-pointer">✏️</button>
+            <button type="button" onclick="askPasswordAndDeletePayCategory(event, ${idx})" title="Delete Category" class="px-1.5 py-0.5 rounded-md bg-black/30 hover:bg-red-500/40 text-red-200 text-[10px] leading-none cursor-pointer">🗑️</button>
+          </div>
         `;
       }).join('');
 
@@ -5363,6 +5426,72 @@
       } catch (e) { return false; }
     }
 
+    function getTodayISTKey() {
+      try {
+        return new Intl.DateTimeFormat('en-CA', {
+          timeZone: 'Asia/Kolkata',
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit'
+        }).format(new Date());
+      } catch (e) {
+        return new Date().toISOString().slice(0, 10);
+      }
+    }
+
+    async function triggerDriveBackup(isAuto = false) {
+      if (!url.startsWith('https://')) {
+        if (!isAuto) toast('Google Sheet Web App URL സെറ്റ് ചെയ്താലേ Drive Backup നടക്കൂ!', 'warn');
+        return false;
+      }
+      const todayKey = getTodayISTKey();
+      if (isAuto) {
+        try {
+          if (localStorage.getItem('dh_last_drive_backup_date') === todayKey) return false;
+        } catch (e) {}
+      }
+
+      const btn = $('backupDriveBtn');
+      const prevHtml = btn ? btn.innerHTML : '';
+      if (!isAuto && btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span>⏳ Backing up...</span>';
+      }
+
+      const backupPayload = {
+        backedUpAtIST: new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }),
+        backupType: isAuto ? 'auto-daily' : 'manual',
+        billsCount: bills.length,
+        bills: bills,
+        services: serviceList,
+        paymentSources: paymentSources,
+        defaultSelection: defaultPaySelection
+      };
+
+      const ok = await postSheet({
+        action: 'driveBackup',
+        dailyFileName: `DiGi_HuB_Backup_${todayKey}.json`,
+        mainFileName: 'DiGi_HuB_Main_Backup.json',
+        retentionDays: 30,
+        data: JSON.stringify(backupPayload, null, 2)
+      });
+
+      if (!isAuto && btn) {
+        btn.disabled = false;
+        btn.innerHTML = prevHtml;
+      }
+
+      if (ok) {
+        try { localStorage.setItem('dh_last_drive_backup_date', todayKey); } catch (e) {}
+        if (!isAuto) {
+          toast(`☁️ Google Drive Backup (${todayKey}) വിജയകരമായി സേവ് ചെയ്തു!`);
+        }
+      } else if (!isAuto) {
+        toast('Drive Backup പരാജയപ്പെട്ടു. ഇന്റർനെറ്റ് / Web App URL പരിശോധിക്കുക.', 'err');
+      }
+      return ok;
+    }
+
     async function fetchSheetData(silent = false) {
       if (!url.startsWith('https://')) {
         setGlobeVisualState('disconnected');
@@ -5403,8 +5532,18 @@
           // Two-Way Sync: Payment Sources (Bank, Wallet, Credit Card, Custom Categories)
           if (json.paymentSources && typeof json.paymentSources === 'object' && Object.keys(json.paymentSources).length > 0) {
             paymentSources = json.paymentSources;
+            const syncedCats = Object.keys(paymentSources);
+            if (!paymentSources[activePayCat]) {
+              activePayCat = syncedCats[0] || '';
+            }
+            const curItems = paymentSources[activePayCat] || [];
+            if (!curItems.includes(activePaySourceItem)) {
+              activePaySourceItem = curItems[0] || '';
+            }
             if (json.defaultSelection && json.defaultSelection.category && paymentSources[json.defaultSelection.category]) {
               defaultPaySelection = json.defaultSelection;
+            } else if (!defaultPaySelection || !paymentSources[defaultPaySelection.category]) {
+              defaultPaySelection = { category: activePayCat, source: activePaySourceItem };
             }
             savePaymentSourcesLocal();
             const payModal = $('paymentSourceModal');
@@ -5426,6 +5565,7 @@
           saveLocal();
           render();
           syncSucceeded = true;
+          triggerDriveBackup(true);
           if (!silent) toast('Data, Services & Payment Sources synced with Google Sheet!');
         }
       } catch (e) {

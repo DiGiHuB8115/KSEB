@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digihub-pro-v13.3-no-spinners-twoway-sync';
+const CACHE_NAME = 'digihub-pro-v13.6-auto-manual-drive-backup';
 const ASSETS = [
   './',
   './index.html',
