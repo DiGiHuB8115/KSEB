@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digihub-pro-v13.0-direct-wa-pdf-save';
+const CACHE_NAME = 'digihub-pro-v13.2-saved-consumer-colors';
 const ASSETS = [
   './',
   './index.html',
