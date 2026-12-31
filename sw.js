@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digihub-pro-v13.2-saved-consumer-colors';
+const CACHE_NAME = 'digihub-pro-v13.3-no-spinners-twoway-sync';
 const ASSETS = [
   './',
   './index.html',

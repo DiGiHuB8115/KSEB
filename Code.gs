@@ -1,5 +1,5 @@
 /**
- * DiGi HuB — Complete Google Apps Script Backend (v12.2 - IST Column B Edition)
+ * DiGi HuB — Complete Google Apps Script Backend (v13.3 - Two-Way Config Sync Edition)
  * Supports:
  *  - doGet: Fetch all bills (with optional phone filter)
  *  - doPost: Add Bill, Update Bill, Mark Paid, Delete Bill, Sync Services,
@@ -79,7 +79,37 @@ function doGet(e) {
       });
     }
 
-    return jsonResponse_({ status: 'success', bills: bills, records: bills });
+    let latestServices = null;
+    let latestPaymentSources = null;
+    let latestDefaultSelection = null;
+
+    const cfgSheet = ss.getSheetByName(CONFIG_SHEET_NAME);
+    if (cfgSheet) {
+      const cfgData = cfgSheet.getDataRange().getValues();
+      for (let i = 1; i < cfgData.length; i++) {
+        const key = String(cfgData[i][0] || '').trim();
+        const valRaw = cfgData[i][1];
+        if (!key || !valRaw) continue;
+        try {
+          const parsed = JSON.parse(String(valRaw));
+          if (key === 'syncServices' && Array.isArray(parsed.services) && parsed.services.length) {
+            latestServices = parsed.services;
+          } else if (key === 'syncPaymentSources' && parsed.paymentSources && typeof parsed.paymentSources === 'object') {
+            latestPaymentSources = parsed.paymentSources;
+            if (parsed.defaultSelection) latestDefaultSelection = parsed.defaultSelection;
+          }
+        } catch (parseErr) {}
+      }
+    }
+
+    return jsonResponse_({
+      status: 'success',
+      bills: bills,
+      records: bills,
+      services: latestServices,
+      paymentSources: latestPaymentSources,
+      defaultSelection: latestDefaultSelection
+    });
   } catch (err) {
     return jsonResponse_({ status: 'error', message: err.toString() });
   }
@@ -105,7 +135,20 @@ function doPost(e) {
 
     if (action === 'syncServices' || action === 'syncPaymentSources' || action === 'versionUpdate') {
       const cfgSheet = getOrCreateSheet_(ss, CONFIG_SHEET_NAME, ['Key', 'Value', 'Updated At']);
-      cfgSheet.appendRow([action, JSON.stringify(payload), formatISTDate_(new Date())]);
+      const cfgData = cfgSheet.getDataRange().getValues();
+      let existingRow = -1;
+      for (let i = cfgData.length - 1; i >= 1; i--) {
+        if (String(cfgData[i][0] || '').trim() === action) {
+          existingRow = i + 1;
+          break;
+        }
+      }
+      const rowData = [action, JSON.stringify(payload), formatISTDate_(new Date())];
+      if (existingRow > 1) {
+        cfgSheet.getRange(existingRow, 1, 1, 3).setValues([rowData]);
+      } else {
+        cfgSheet.appendRow(rowData);
+      }
       return jsonResponse_({ status: 'success', action: action });
     }
 
