@@ -994,12 +994,12 @@
               </button>
             </div>
             <div class="grid grid-cols-2 gap-2 text-[11px] font-bold">
-              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-slate-700/70">
-                <input type="radio" name="billSplitMode" value="split" onchange="calc()" class="accent-sky-400" />
+              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-300">
+                <input type="radio" name="billSplitMode" value="split" checked onchange="calc()" class="accent-emerald-400" />
                 <span>Split Separate Bills</span>
               </label>
-              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-emerald-500/40 text-emerald-300">
-                <input type="radio" name="billSplitMode" value="combined" checked onchange="calc()" class="accent-emerald-400" />
+              <label class="flex items-center gap-1.5 cursor-pointer bg-slate-900/50 px-2.5 py-1.5 rounded-lg border border-slate-700/70">
+                <input type="radio" name="billSplitMode" value="combined" onchange="calc()" class="accent-sky-400" />
                 <span>Single Combined</span>
               </label>
             </div>
@@ -2707,7 +2707,7 @@
 
     function selectAllSavedConsumers() {
       if (!currentPhoneSavedConsumers.length) return;
-      const splitRadio = document.querySelector('input[name="billSplitMode"][value="combined"]');
+      const splitRadio = document.querySelector('input[name="billSplitMode"][value="split"]');
       if (splitRadio) splitRadio.checked = true;
 
       const first = currentPhoneSavedConsumers[0];
@@ -3149,7 +3149,7 @@
         }
       }
 
-      // 2. Fallback for PC Desktop: Copy latest PNG to clipboard + download all PNGs + open WhatsApp with +91 number & text
+      // 2. Fallback for PC Desktop: Copy first HD PNG to clipboard + download all HD PNGs one by one + open WhatsApp directly to customer 0091 (+91) chat
       for (let i = 0; i < pngFiles.length; i++) {
         const f = pngFiles[i];
         const objUrl = URL.createObjectURL(f);
@@ -3157,7 +3157,10 @@
         dl.download = f.name;
         dl.href = objUrl;
         dl.click();
-        setTimeout(() => URL.revokeObjectURL(objUrl), 4000);
+        setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+        if (i + 1 < pngFiles.length) {
+          await new Promise(r => setTimeout(r, 320));
+        }
       }
       if (pngFiles.length > 0 && navigator.clipboard && window.ClipboardItem) {
         try {
@@ -3168,7 +3171,7 @@
       const waUrl = waPhone
         ? `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(combinedText)}`
         : `https://api.whatsapp.com/send?text=${encodeURIComponent(combinedText)}`;
-      toast(waPhone ? `Opening WhatsApp (+${waPhone}) • ${pngFiles.length} PNGs downloaded (Ctrl+V to paste)!` : `${pngFiles.length} PNGs downloaded!`);
+      toast(waPhone ? `Opening WhatsApp (00${waPhone}) • ${pngFiles.length} HD PNGs ready!` : `${pngFiles.length} HD PNGs downloaded!`);
       window.open(waUrl, '_blank');
     }
 
@@ -3513,8 +3516,18 @@
       const dateStr = now.toLocaleString('en-IN');
       const isoStr = now.toISOString();
 
+      const usedBillNos = new Set((bills || []).map(b => String(b.billNo || '')));
+      const makeUniqueBillNo = () => {
+        let candidate = 'DG-' + Math.floor(1000 + Math.random() * 9000);
+        while (usedBillNos.has(candidate)) {
+          candidate = 'DG-' + Math.floor(1000 + Math.random() * 9000);
+        }
+        usedBillNos.add(candidate);
+        return candidate;
+      };
+
       const rawEntries = [{
-        billNo: editingBillNo || 'DG-' + Math.floor(1000 + Math.random() * 9000),
+        billNo: editingBillNo || makeUniqueBillNo(),
         date: dateStr,
         isoDate: isoStr,
         customerName: cName || 'CUSTOMER',
@@ -3537,7 +3550,7 @@
         const eChg = +card.querySelector('.extra-srv-chg').value || 0;
         if (eCon && eAmt > 0) {
           rawEntries.push({
-            billNo: 'DG-' + Math.floor(1000 + Math.random() * 9000),
+            billNo: makeUniqueBillNo(),
             date: dateStr,
             isoDate: isoStr,
             customerName: eName,
@@ -3604,14 +3617,20 @@
     async function quickActionReceipt(mode) {
       const list = collectAllFormBills();
       if (!list.length) {
-        if (activeBill) {
-          openReceiptModal(activeBill);
-          if (mode === 'pdf') await downloadPDFReceipt();
-          else if (mode === 'png') await downloadHDReceiptPNG();
-          else if (mode === 'wa') await handleCopyAndShareWhatsApp();
+        const selected = getSelectedBills();
+        if (selected.length) {
+          if (mode === 'pdf') await downloadMultiplePDFReceipts(selected);
+          else if (mode === 'png') await downloadMultipleHDReceiptPNGs(selected);
+          else if (mode === 'wa') await shareMultipleBillsOneClick(selected);
           return;
         }
-        toast('Enter Consumer No & Bill Amount first!', 'warn');
+        if (activeBill) {
+          if (mode === 'pdf') await downloadMultiplePDFReceipts([activeBill]);
+          else if (mode === 'png') await downloadMultipleHDReceiptPNGs([activeBill]);
+          else if (mode === 'wa') await shareMultipleBillsOneClick([activeBill]);
+          return;
+        }
+        toast('Enter Consumer No & Bill Amount (or select bills) first!', 'warn');
         return;
       }
 
@@ -3646,17 +3665,13 @@
         syncNewEntriesToSheet(list);
       }
 
-      if (mode === 'wa' && savedEntries.length > 1) {
-        const useQueue = $('popupQueueToggle') && $('popupQueueToggle').checked;
-        if (useQueue) startShareQueue(savedEntries);
-        else await shareMultipleBillsOneClick(savedEntries);
-        return;
+      if (mode === 'pdf') {
+        await downloadMultiplePDFReceipts(savedEntries);
+      } else if (mode === 'png') {
+        await downloadMultipleHDReceiptPNGs(savedEntries);
+      } else if (mode === 'wa') {
+        await shareMultipleBillsOneClick(savedEntries);
       }
-
-      openReceiptModal(savedEntries[0], savedEntries);
-      if (mode === 'pdf') await downloadPDFReceipt();
-      else if (mode === 'png') await downloadHDReceiptPNG();
-      else if (mode === 'wa') await handleCopyAndShareWhatsApp();
     }
 
     if ('serviceWorker' in navigator) {
@@ -4196,9 +4211,18 @@
     }
 
     function formatIndianWhatsAppPhone(rawPhone) {
-      const digits = String(rawPhone || '').replace(/\D/g, '');
-      if (digits.length >= 10) return '91' + digits.slice(-10);
-      return '';
+      let digits = String(rawPhone || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('0091') && digits.length >= 14) {
+        return '91' + digits.slice(-10);
+      }
+      if (digits.startsWith('91') && digits.length === 12) {
+        return digits;
+      }
+      if (digits.length >= 10) {
+        return '91' + digits.slice(-10);
+      }
+      return '91' + digits;
     }
 
     function updateThemeIcon(isLight) {
@@ -4361,6 +4385,7 @@
         modal.classList.remove('hidden');
         modal.classList.add('flex');
       }
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 60)));
             const h2cOnClone = (clonedDoc) => {
         const clonedArea = clonedDoc.getElementById('printArea');
         if (!clonedArea) return;
@@ -4470,23 +4495,46 @@
       return `${bNo}_${cNo}.${ext}`;
     }
 
+    async function downloadMultipleHDReceiptPNGs(billItems) {
+      if (!billItems || !billItems.length) return;
+      const prevActive = activeBill;
+      for (let i = 0; i < billItems.length; i++) {
+        const b = billItems[i];
+        toast(billItems.length > 1 ? `Downloading HD PNG ${i + 1} of ${billItems.length}...` : 'Generating HD PNG Receipt...');
+        populateReceiptDOM(b);
+        const canvas = await renderHighDefReceiptCanvas();
+        const fileName = getReceiptFileName(b, 'png');
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = canvas.toDataURL('image/png', 1.0);
+        link.click();
+        if (i + 1 < billItems.length) {
+          await new Promise(r => setTimeout(r, 350));
+        }
+      }
+      if (prevActive) populateReceiptDOM(prevActive);
+      toast(billItems.length > 1 ? `Downloaded all ${billItems.length} HD PNG receipts!` : `HD PNG saved: ${getReceiptFileName(billItems[0], 'png')}`);
+    }
+
     async function downloadHDReceiptPNG() {
-      const b = activeBill;
-      if (!b) return;
-      toast('Generating HD PNG Receipt...');
-      const canvas = await renderHighDefReceiptCanvas();
-      const link = document.createElement('a');
-      link.download = getReceiptFileName(b, 'png');
-      link.href = canvas.toDataURL('image/png', 1.0);
-      link.click();
-      toast(`HD PNG saved: ${getReceiptFileName(b, 'png')}`);
+      if (previewReceiptIsSelection && Array.isArray(previewReceiptList) && previewReceiptList.length > 1) {
+        await downloadMultipleHDReceiptPNGs(previewReceiptList);
+        return;
+      }
+      if (!activeBill) return;
+      await downloadMultipleHDReceiptPNGs([activeBill]);
     }
 
     async function handleCopyAndShareWhatsApp() {
+      if (previewReceiptIsSelection && Array.isArray(previewReceiptList) && previewReceiptList.length > 1) {
+        await shareMultipleBillsOneClick(previewReceiptList);
+        return;
+      }
       const b = activeBill;
       if (!b) return;
       try {
         toast('Preparing HD PNG Receipt for WhatsApp...');
+        populateReceiptDOM(b);
         const canvas = await renderHighDefReceiptCanvas();
         const fileName = getReceiptFileName(b, 'png');
         const clipBlob = await new Promise(res => canvas.toBlob(res, 'image/png', 1.0));
@@ -4497,7 +4545,7 @@
         const waPhone = formatIndianWhatsAppPhone(b.phoneNumber || ($('pNum') ? $('pNum').value : ''));
         const pngFile = new File([clipBlob], fileName, { type: 'image/png' });
 
-        // 1. Mobile (Android/iOS): Share actual HD PNG IMAGE + text directly via Share Sheet (WhatsApp / WhatsApp Business)
+        // 1. Mobile (Android/iOS): Share actual HD PNG IMAGE directly via Share Sheet (WhatsApp / WhatsApp Business)
         if (navigator.canShare && navigator.canShare({ files: [pngFile] })) {
           try {
             await navigator.share({ files: [pngFile], title: 'DiGi HuB Receipt', text: plainText });
@@ -4508,7 +4556,7 @@
           }
         }
 
-        // 2. Desktop / Fallback: Copy HD PNG to clipboard + download + open WhatsApp with +91 number & text
+        // 2. Desktop / Fallback: Copy HD PNG to clipboard + download + open WhatsApp with 0091 (+91) number
         if (navigator.clipboard && window.ClipboardItem) {
           try {
             await navigator.clipboard.write([new ClipboardItem({ 'image/png': clipBlob })]);
@@ -4526,7 +4574,7 @@
 
         if (waPhone) {
           const waDirectUrl = `https://api.whatsapp.com/send?phone=${waPhone}&text=${encodeURIComponent(plainText)}`;
-          toast(`Opening WhatsApp (+${waPhone}) • HD PNG copied (Ctrl+V to paste)!`);
+          toast(`Opening WhatsApp (00${waPhone}) • HD PNG copied (Ctrl+V to paste)!`);
           window.open(waDirectUrl, '_blank');
           return;
         }
@@ -4539,19 +4587,36 @@
       }
     }
 
-    async function downloadPDFReceipt() {
-      const b = activeBill;
-      if (!b) return;
-      toast('Generating PDF Receipt...');
-      const canvas = await renderHighDefReceiptCanvas();
-      const imgData = canvas.toDataURL('image/png', 1.0);
+    async function downloadMultiplePDFReceipts(billItems) {
+      if (!billItems || !billItems.length) return;
+      const prevActive = activeBill;
       const { jsPDF } = window.jspdf;
-      const pdfWidth = 74;
-      const pdfHeight = Math.max(105, (canvas.height * pdfWidth) / canvas.width);
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, pdfHeight] });
-      pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
-      pdf.save(getReceiptFileName(b, 'pdf'));
-      toast(`PDF saved: ${getReceiptFileName(b, 'pdf')}`);
+      for (let i = 0; i < billItems.length; i++) {
+        const b = billItems[i];
+        toast(billItems.length > 1 ? `Downloading PDF ${i + 1} of ${billItems.length}...` : 'Generating PDF Receipt...');
+        populateReceiptDOM(b);
+        const canvas = await renderHighDefReceiptCanvas();
+        const imgData = canvas.toDataURL('image/png', 1.0);
+        const pdfWidth = 74;
+        const pdfHeight = Math.max(105, (canvas.height * pdfWidth) / canvas.width);
+        const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, pdfHeight] });
+        pdf.addImage(imgData, 'PNG', 0, 0, pdfWidth, pdfHeight);
+        pdf.save(getReceiptFileName(b, 'pdf'));
+        if (i + 1 < billItems.length) {
+          await new Promise(r => setTimeout(r, 380));
+        }
+      }
+      if (prevActive) populateReceiptDOM(prevActive);
+      toast(billItems.length > 1 ? `Downloaded all ${billItems.length} PDF receipts!` : `PDF saved: ${getReceiptFileName(billItems[0], 'pdf')}`);
+    }
+
+    async function downloadPDFReceipt() {
+      if (previewReceiptIsSelection && Array.isArray(previewReceiptList) && previewReceiptList.length > 1) {
+        await downloadMultiplePDFReceipts(previewReceiptList);
+        return;
+      }
+      if (!activeBill) return;
+      await downloadMultiplePDFReceipts([activeBill]);
     }
 
     function load() {
@@ -5317,7 +5382,12 @@
     }
 
     function sendWhatsApp(b) {
-      openReceiptModal(b, filteredBills());
+      const selected = getSelectedBills();
+      if (selected.length > 1 && selected.some(x => x.billNo === b.billNo)) {
+        shareMultipleBillsOneClick(selected);
+      } else {
+        shareMultipleBillsOneClick([b]);
+      }
     }
 
     function populateReceiptDOM(item) {
@@ -5811,8 +5881,7 @@
             saveLocal();
             render();
             resetFormMode();
-            openReceiptModal(updated, bills);
-            toast(`Bill ${updated.billNo} updated!`);
+            toast(`Bill ${updated.billNo} updated & saved!`);
             if (url.startsWith('https://')) await postSheet({ action: 'update', ...updated });
           }
           return;
@@ -5826,15 +5895,8 @@
         }
         saveLocal();
         render();
-
-        const useQueue = $('popupQueueToggle') && $('popupQueueToggle').checked && entries.length > 1;
         resetFormMode();
-
-        if (useQueue) {
-          startShareQueue(entries);
-        } else {
-          openReceiptModal(entries[0], entries);
-        }
+        toast(`${entries.length > 1 ? entries.length + ' Bills' : 'Bill'} Saved!`);
 
         let allSynced = true;
         for (const entry of entries) {

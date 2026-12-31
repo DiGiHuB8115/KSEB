@@ -1,4 +1,4 @@
-const CACHE_NAME = 'digihub-pro-v12.8-whatsapp-hdpng-fix';
+const CACHE_NAME = 'digihub-pro-v13.0-direct-wa-pdf-save';
 const ASSETS = [
   './',
   './index.html',
